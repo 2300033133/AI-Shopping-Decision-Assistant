@@ -1,0 +1,77 @@
+// ============================================================
+// ShopWise AI — Prisma Schema (Multi-Merchant Product Comparison)
+// ============================================================
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Category {
+  id         String     @id @default(cuid())
+  name       String
+  slug       String     @unique
+  icon       String?
+  parentId   String?
+  parent     Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children   Category[] @relation("CategoryTree")
+  specSchema String?    // JSON string: dynamic attribute definitions per category
+  sortOrder  Int        @default(0)
+  products   Product[]
+  createdAt  DateTime   @default(now())
+}
+
+model Product {
+  id           String         @id @default(cuid())
+  name         String
+  brand        String
+  slug         String         @unique
+  sku          String?
+  upc          String?
+  categoryId   String
+  category     Category       @relation(fields: [categoryId], references: [id])
+  description  String
+  image        String
+  images       String?        // JSON array of image URLs
+  specs        String         // JSON: { processor: "...", ram: "..." }
+  pros         String         // JSON: string[]
+  cons         String         // JSON: string[]
+  tags         String         // JSON: string[]
+  avgRating    Float          @default(0)
+  reviewCount  Int            @default(0)
+  lowestPrice  Float?
+  highestPrice Float?
+  listings     PriceListing[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+model Merchant {
+  id       String         @id @default(cuid())
+  name     String
+  slug     String         @unique
+  logo     String?
+  url      String?
+  rating   Float?
+  apiType  String?        // "amazon", "flipkart", "manual", etc.
+  listings PriceListing[]
+}
+
+model PriceListing {
+  id            String   @id @default(cuid())
+  productId     String
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  merchantId    String
+  merchant      Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  price         Float
+  currency      String   @default("INR")
+  originalPrice Float?   // MRP / strike-through price
+  inStock       Boolean  @default(true)
+  url           String?  // affiliate / buy link
+  lastUpdated   DateTime @default(now())
+
+  @@unique([productId, merchantId])
+}
